@@ -30,6 +30,12 @@ def ask_number(prompt, minimum, maximum):
         return number
 
 
+def ask_optional_text(prompt):
+    """Ask for text that may be skipped. Return the stripped text, or None if empty."""
+    text = input(prompt).strip()
+    return text or None
+
+
 def ask_text(prompt):
     """Ask until the user enters non-empty text, and return it stripped."""
     while True:
