@@ -19,7 +19,7 @@ class QuizGame:
     def __init__(self, state_file=STATE_FILE):
         self.state_file = state_file
         self.quizzes = []
-        self.best_score = None  # percentage (0-100), None until first play
+        self.best_score = None  # most correct answers in one game, None until first play
         self.is_loaded = False  # True once load_state() has finished
         self.menu = [
             ("Play Quiz", self.play_quiz),
@@ -56,15 +56,21 @@ class QuizGame:
     # ---------- Features ----------
 
     def play_quiz(self):
-        """Ask every quiz in random order, show the result and update the best score."""
+        """Ask the chosen number of quizzes in random order, then show the result.
+
+        The best score is updated if the new score is higher.
+        """
         print("\n [Play Quiz]")
         if not self.quizzes:
             print(" There are no quizzes yet. Add one from the menu first.")
             return
 
+        count = self.ask_question_count()
+
         # Shuffle a copy, so the saved order of self.quizzes does not change.
         questions = self.quizzes[:]
         random.shuffle(questions)
+        questions = questions[:count]
 
         correct = 0
         for number, quiz in enumerate(questions, start=1):
@@ -81,21 +87,28 @@ class QuizGame:
         total = len(questions)
         percent = round(correct / total * 100)
         self.print_result(correct, total, percent)
-        self.update_best_score(percent)
+        self.update_best_score(correct)
+
+    def ask_question_count(self):
+        """Ask how many questions to play. Skip the question if there is only 1."""
+        total = len(self.quizzes)
+        if total == 1:
+            return 1
+        return ask_number(f" How many questions? (1-{total}): ", 1, total)
 
     def print_result(self, correct, total, percent):
-        """Print the number of correct answers and the score as a percentage."""
+        """Print the number of correct answers and the percentage."""
         print()
         print(LINE)
         print(f" Result: {correct} / {total} correct ({percent}%)")
         print(LINE)
 
     def update_best_score(self, score):
-        """Save score as the best score if it is higher than the current one."""
+        """Save score (correct answers in one game) as the best score if it is higher."""
         if self.best_score is None or score > self.best_score:
             self.best_score = score
             self.save_state()
-            print(f" New best score: {score}%!")
+            print(f" New best score: {score} correct!")
 
     def add_quiz(self):
         """Ask for a new quiz, add it to the list and save the file."""
@@ -131,7 +144,7 @@ class QuizGame:
         if self.best_score is None:
             print(" No quiz has been played yet. Play one from the menu first.")
         else:
-            print(f" Best score: {self.best_score}%")
+            print(f" Best score: {self.best_score} correct answers in one game")
 
     # ---------- File storage ----------
 
@@ -182,8 +195,8 @@ class QuizGame:
         if best_score is not None:
             if isinstance(best_score, bool) or not isinstance(best_score, int):
                 raise ValueError('"best_score" must be a whole number or null')
-            if not 0 <= best_score <= 100:
-                raise ValueError('"best_score" must be from 0 to 100')
+            if best_score < 0:
+                raise ValueError('"best_score" cannot be negative')
         return quizzes, best_score
 
     def reset_to_defaults(self):
