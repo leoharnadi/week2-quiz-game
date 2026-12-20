@@ -56,15 +56,21 @@ class QuizGame:
     # ---------- Features ----------
 
     def play_quiz(self):
-        """Ask every quiz in random order, show the result and update the best score."""
+        """Ask the chosen number of quizzes in random order, then show the result.
+
+        The best score is updated if the new score is higher.
+        """
         print("\n [Play Quiz]")
         if not self.quizzes:
             print(" There are no quizzes yet. Add one from the menu first.")
             return
 
+        count = self.ask_question_count()
+
         # Shuffle a copy, so the saved order of self.quizzes does not change.
         questions = self.quizzes[:]
         random.shuffle(questions)
+        questions = questions[:count]
 
         correct = 0
         for number, quiz in enumerate(questions, start=1):
@@ -82,6 +88,13 @@ class QuizGame:
         percent = round(correct / total * 100)
         self.print_result(correct, total, percent)
         self.update_best_score(percent)
+
+    def ask_question_count(self):
+        """Ask how many questions to play. Skip the question if there is only 1."""
+        total = len(self.quizzes)
+        if total == 1:
+            return 1
+        return ask_number(f" How many questions? (1-{total}): ", 1, total)
 
     def print_result(self, correct, total, percent):
         """Print the number of correct answers and the score as a percentage."""
