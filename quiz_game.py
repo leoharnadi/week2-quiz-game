@@ -2,6 +2,7 @@
 
 import json
 import os
+import random
 from pathlib import Path
 
 from input_utils import ask_number, ask_text
@@ -55,14 +56,18 @@ class QuizGame:
     # ---------- Features ----------
 
     def play_quiz(self):
-        """Ask every quiz in order, show the result and update the best score."""
+        """Ask every quiz in random order, show the result and update the best score."""
         print("\n [Play Quiz]")
         if not self.quizzes:
             print(" There are no quizzes yet. Add one from the menu first.")
             return
 
+        # Shuffle a copy, so the saved order of self.quizzes does not change.
+        questions = self.quizzes[:]
+        random.shuffle(questions)
+
         correct = 0
-        for number, quiz in enumerate(self.quizzes, start=1):
+        for number, quiz in enumerate(questions, start=1):
             quiz.display(number)
             choice = ask_number(
                 f" Your answer (1-{Quiz.NUM_CHOICES}): ", 1, Quiz.NUM_CHOICES
@@ -73,7 +78,7 @@ class QuizGame:
             else:
                 print(f" Wrong. The answer was {quiz.answer}) {quiz.correct_choice()}")
 
-        total = len(self.quizzes)
+        total = len(questions)
         percent = round(correct / total * 100)
         self.print_result(correct, total, percent)
         self.update_best_score(percent)
