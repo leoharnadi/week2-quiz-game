@@ -1,6 +1,7 @@
 """QuizGame class: manages the quizzes, the best score and the menu."""
 
 import json
+import math
 import os
 import random
 from pathlib import Path
@@ -10,6 +11,7 @@ from quiz import Quiz
 from quiz_data import get_default_quizzes
 
 LINE = "=" * 40
+HINT_POINTS = 0.5  # points for a correct answer after using a hint (normal: 1)
 STATE_FILE = Path(__file__).parent / "state.json"
 
 
@@ -19,7 +21,7 @@ class QuizGame:
     def __init__(self, state_file=STATE_FILE):
         self.state_file = state_file
         self.quizzes = []
-        self.best_score = None  # most correct answers in one game, None until first play
+        self.best_score = None  # most points in one game, None until first play
         self.is_loaded = False  # True once load_state() has finished
         self.menu = [
             ("Play Quiz", self.play_quiz),
@@ -58,6 +60,7 @@ class QuizGame:
     def play_quiz(self):
         """Ask the chosen number of quizzes in random order, then show the result.
 
+        A correct answer is worth 1 point, or HINT_POINTS if a hint was used.
         The best score is updated if the new score is higher.
         """
         print("\n [Play Quiz]")
@@ -73,21 +76,48 @@ class QuizGame:
         questions = questions[:count]
 
         correct = 0
+        hinted = 0  # correct answers given after using a hint
         for number, quiz in enumerate(questions, start=1):
             quiz.display(number)
-            choice = ask_number(
-                f" Your answer (1-{Quiz.NUM_CHOICES}): ", 1, Quiz.NUM_CHOICES
-            )
+            choice, used_hint = self.ask_answer(quiz)
             if quiz.is_correct(choice):
-                print(" Correct! 정답!")
                 correct += 1
+                if used_hint:
+                    hinted += 1
+                    print(f" Correct! 정답! (hint used: {format_points(HINT_POINTS)} points)")
+                else:
+                    print(" Correct! 정답!")
             else:
                 print(f" Wrong. The answer was {quiz.answer}) {quiz.correct_choice()}")
 
-        total = len(questions)
-        percent = round(correct / total * 100)
-        self.print_result(correct, total, percent)
-        self.update_best_score(correct)
+        points = correct - hinted * (1 - HINT_POINTS)
+        if points.is_integer():
+            points = int(points)  # save 8, not 8.0
+        self.print_result(correct, len(questions), hinted, points)
+        self.update_best_score(points)
+
+    def ask_answer(self, quiz):
+        """Ask for an answer. If the quiz has a hint, 0 shows it first.
+
+        Returns (choice, used_hint).
+        """
+        if not quiz.hint:
+            choice = ask_number(
+                f" Your answer (1-{Quiz.NUM_CHOICES}): ", 1, Quiz.NUM_CHOICES
+            )
+            return choice, False
+
+        choice = ask_number(
+            f" Your answer (1-{Quiz.NUM_CHOICES}, 0 = hint): ", 0, Quiz.NUM_CHOICES
+        )
+        if choice != 0:
+            return choice, False
+
+        print(f" Hint: {quiz.hint}")
+        choice = ask_number(
+            f" Your answer (1-{Quiz.NUM_CHOICES}): ", 1, Quiz.NUM_CHOICES
+        )
+        return choice, True
 
     def ask_question_count(self):
         """Ask how many questions to play. Skip the question if there is only 1."""
@@ -96,19 +126,23 @@ class QuizGame:
             return 1
         return ask_number(f" How many questions? (1-{total}): ", 1, total)
 
-    def print_result(self, correct, total, percent):
-        """Print the number of correct answers and the percentage."""
+    def print_result(self, correct, total, hinted, points):
+        """Print the number of correct answers, hints used and points."""
+        percent = round(correct / total * 100)
         print()
         print(LINE)
         print(f" Result: {correct} / {total} correct ({percent}%)")
+        if hinted:
+            print(f" Hints used on correct answers: {hinted}")
+        print(f" Points: {format_points(points)}")
         print(LINE)
 
     def update_best_score(self, score):
-        """Save score (correct answers in one game) as the best score if it is higher."""
+        """Save score (points in one game) as the best score if it is higher."""
         if self.best_score is None or score > self.best_score:
             self.best_score = score
             self.save_state()
-            print(f" New best score: {score} correct!")
+            print(f" New best score: {format_points(score)} points!")
 
     def add_quiz(self):
         """Ask for a new quiz, add it to the list and save the file."""
@@ -145,7 +179,7 @@ class QuizGame:
         if self.best_score is None:
             print(" No quiz has been played yet. Play one from the menu first.")
         else:
-            print(f" Best score: {self.best_score} correct answers in one game")
+            print(f" Best score: {format_points(self.best_score)} points in one game")
 
     # ---------- File storage ----------
 
@@ -194,10 +228,11 @@ class QuizGame:
 
         best_score = data.get("best_score")
         if best_score is not None:
-            if isinstance(best_score, bool) or not isinstance(best_score, int):
-                raise ValueError('"best_score" must be a whole number or null')
-            if best_score < 0:
-                raise ValueError('"best_score" cannot be negative')
+            if isinstance(best_score, bool) or not isinstance(best_score, (int, float)):
+                raise ValueError('"best_score" must be a number or null')
+            # Python's json accepts NaN and Infinity, which are not valid scores.
+            if not math.isfinite(best_score) or best_score < 0:
+                raise ValueError('"best_score" must be a number from 0 up')
         return quizzes, best_score
 
     def reset_to_defaults(self):
@@ -244,3 +279,8 @@ class QuizGame:
         """
         if self.is_loaded and self.save_state():
             print(" Your data has been saved.")
+
+
+def format_points(points):
+    """Format points without a trailing .0 (8 -> "8", 7.5 -> "7.5")."""
+    return f"{points:g}"
