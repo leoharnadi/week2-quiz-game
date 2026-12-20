@@ -36,3 +36,16 @@ class Quiz:
     def correct_choice(self):
         """Return the text of the correct choice."""
         return self.choices[self.answer - 1]
+
+    def to_dict(self):
+        """Return the quiz as a dict that can be saved as JSON."""
+        return {
+            "question": self.question,
+            "choices": self.choices,
+            "answer": self.answer,
+        }
+
+    @classmethod
+    def from_dict(cls, data):
+        """Create a Quiz from a dict loaded from JSON."""
+        return cls(data["question"], data["choices"], data["answer"])

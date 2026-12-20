@@ -28,3 +28,12 @@ def ask_number(prompt, minimum, maximum):
             continue
 
         return number
+
+
+def ask_text(prompt):
+    """Ask until the user enters non-empty text, and return it stripped."""
+    while True:
+        text = input(prompt).strip()
+        if text:
+            return text
+        print(" Input is empty. Please type something.")

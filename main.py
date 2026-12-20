@@ -1,10 +1,14 @@
 """Korean Basics Quiz Game - entry point."""
 
-from input_utils import ask_number
+import json
+from pathlib import Path
+
+from input_utils import ask_number, ask_text
 from quiz import Quiz
 from quiz_data import get_default_quizzes
 
 LINE = "=" * 40
+STATE_FILE = Path(__file__).parent / "state.json"
 
 MENU_OPTIONS = [
     "Play Quiz",
@@ -62,6 +66,39 @@ def play_quiz(quizzes):
     return correct
 
 
+def add_quiz(quizzes):
+    """Ask for a new quiz, add it to the list and save the file."""
+    print("\n [Add Quiz]")
+    question = ask_text(" Question: ")
+    choices = [
+        ask_text(f" Choice {number}: ")
+        for number in range(1, Quiz.NUM_CHOICES + 1)
+    ]
+    answer = ask_number(
+        f" Answer number (1-{Quiz.NUM_CHOICES}): ", 1, Quiz.NUM_CHOICES
+    )
+
+    quizzes.append(Quiz(question, choices, answer))
+    save_state(quizzes)
+    print(f" Quiz added. There are now {len(quizzes)} quizzes.")
+
+
+def save_state(quizzes):
+    """Save the quizzes to state.json (UTF-8)."""
+    data = {"quizzes": [quiz.to_dict() for quiz in quizzes]}
+    with open(STATE_FILE, "w", encoding="utf-8") as file:
+        json.dump(data, file, ensure_ascii=False, indent=2)
+
+
+def load_quizzes():
+    """Load the quizzes from state.json, or use the defaults if it is missing."""
+    if not STATE_FILE.exists():
+        return get_default_quizzes()
+    with open(STATE_FILE, "r", encoding="utf-8") as file:
+        data = json.load(file)
+    return [Quiz.from_dict(item) for item in data["quizzes"]]
+
+
 def run_menu(quizzes):
     """Show the menu and run the chosen feature until the user exits."""
     while True:
@@ -71,7 +108,7 @@ def run_menu(quizzes):
         if choice == 1:
             play_quiz(quizzes)
         elif choice == 2:
-            print(" [Add Quiz] Coming soon.")
+            add_quiz(quizzes)
         elif choice == 3:
             print(" [Quiz List] Coming soon.")
         elif choice == 4:
@@ -83,7 +120,7 @@ def run_menu(quizzes):
 
 def main():
     """Run the game and exit safely on Ctrl+C or end of input."""
-    quizzes = get_default_quizzes()
+    quizzes = load_quizzes()
     try:
         run_menu(quizzes)
     except KeyboardInterrupt:
