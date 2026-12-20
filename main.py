@@ -31,9 +31,8 @@ def print_menu():
     print(LINE)
 
 
-def print_result(correct, total):
+def print_result(correct, total, percent):
     """Print the number of correct answers and the score as a percentage."""
-    percent = round(correct / total * 100)
     print()
     print(LINE)
     print(f" Result: {correct} / {total} correct ({percent}%)")
@@ -41,7 +40,7 @@ def print_result(correct, total):
 
 
 def play_quiz(quizzes):
-    """Ask every quiz in order and return the number of correct answers.
+    """Ask every quiz in order and return the score as a percentage (0-100).
 
     Returns None if there are no quizzes to play.
     """
@@ -62,11 +61,12 @@ def play_quiz(quizzes):
         else:
             print(f" Wrong. The answer was {quiz.answer}) {quiz.correct_choice()}")
 
-    print_result(correct, len(quizzes))
-    return correct
+    percent = round(correct / len(quizzes) * 100)
+    print_result(correct, len(quizzes), percent)
+    return percent
 
 
-def add_quiz(quizzes):
+def add_quiz(quizzes, best_score):
     """Ask for a new quiz, add it to the list and save the file."""
     print("\n [Add Quiz]")
     question = ask_text(" Question: ")
@@ -79,7 +79,7 @@ def add_quiz(quizzes):
     )
 
     quizzes.append(Quiz(question, choices, answer))
-    save_state(quizzes)
+    save_state(quizzes, best_score)
     print(f" Quiz added. There are now {len(quizzes)} quizzes.")
 
 
@@ -95,36 +95,61 @@ def show_quiz_list(quizzes):
         quiz.display(number, show_answer=True)
 
 
-def save_state(quizzes):
-    """Save the quizzes to state.json (UTF-8)."""
-    data = {"quizzes": [quiz.to_dict() for quiz in quizzes]}
+def show_score(best_score):
+    """Print the best score, or a message if no quiz has been played yet."""
+    print("\n [Check Score]")
+    if best_score is None:
+        print(" No quiz has been played yet. Play one from the menu first.")
+    else:
+        print(f" Best score: {best_score}%")
+
+
+def is_new_best(score, best_score):
+    """Return True if score should replace the current best score."""
+    return best_score is None or score > best_score
+
+
+def save_state(quizzes, best_score):
+    """Save the quizzes and the best score to state.json (UTF-8)."""
+    data = {
+        "quizzes": [quiz.to_dict() for quiz in quizzes],
+        "best_score": best_score,
+    }
     with open(STATE_FILE, "w", encoding="utf-8") as file:
         json.dump(data, file, ensure_ascii=False, indent=2)
 
 
-def load_quizzes():
-    """Load the quizzes from state.json, or use the defaults if it is missing."""
+def load_state():
+    """Return (quizzes, best_score) from state.json.
+
+    If the file is missing, return the default quizzes and no best score.
+    """
     if not STATE_FILE.exists():
-        return get_default_quizzes()
+        return get_default_quizzes(), None
     with open(STATE_FILE, "r", encoding="utf-8") as file:
         data = json.load(file)
-    return [Quiz.from_dict(item) for item in data["quizzes"]]
+    quizzes = [Quiz.from_dict(item) for item in data["quizzes"]]
+    return quizzes, data.get("best_score")
 
 
-def run_menu(quizzes):
+def run_menu(quizzes, best_score):
     """Show the menu and run the chosen feature until the user exits."""
     while True:
         print_menu()
         choice = ask_number(" Choose: ", 1, len(MENU_OPTIONS))
 
         if choice == 1:
-            play_quiz(quizzes)
+            score = play_quiz(quizzes)
+            if score is not None and is_new_best(score, best_score):
+                best_score = score
+                save_state(quizzes, best_score)
+                print(f" New best score: {best_score}%!")
         elif choice == 2:
-            add_quiz(quizzes)
+            add_quiz(quizzes, best_score)
         elif choice == 3:
             show_quiz_list(quizzes)
         elif choice == 4:
-            print(" [Check Score] Coming soon.")
+            show_score(best_score)
         elif choice == EXIT_CHOICE:
             print(" Goodbye! 안녕히 가세요!")
             break
@@ -132,9 +157,9 @@ def run_menu(quizzes):
 
 def main():
     """Run the game and exit safely on Ctrl+C or end of input."""
-    quizzes = load_quizzes()
+    quizzes, best_score = load_state()
     try:
-        run_menu(quizzes)
+        run_menu(quizzes, best_score)
     except KeyboardInterrupt:
         print("\n Interrupted (Ctrl+C). Exiting safely.")
     except EOFError:
