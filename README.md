@@ -3,6 +3,8 @@
 A quiz game for basic Korean (TOPIK I level) that runs in the terminal.
 It is written in Python and uses only the standard library.
 
+Made for Mission 2 of the Kyungnam IT course.
+
 ## Overview
 
 You answer multiple-choice questions about Korean grammar and vocabulary.
