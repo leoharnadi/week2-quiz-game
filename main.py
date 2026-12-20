@@ -10,8 +10,10 @@ def main():
         game.run()
     except KeyboardInterrupt:
         print("\n Interrupted (Ctrl+C). Exiting safely.")
+        game.save_on_exit()
     except EOFError:
         print("\n Input ended. Exiting safely.")
+        game.save_on_exit()
 
 
 if __name__ == "__main__":

@@ -10,8 +10,16 @@ class Quiz:
     NUM_CHOICES = 4
 
     def __init__(self, question, choices, answer):
-        if len(choices) != Quiz.NUM_CHOICES:
+        # Type checks matter for data loaded from state.json, which may be edited by hand.
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError("Question must be non-empty text.")
+        if not isinstance(choices, (list, tuple)) or len(choices) != Quiz.NUM_CHOICES:
             raise ValueError(f"A quiz needs exactly {Quiz.NUM_CHOICES} choices.")
+        if not all(isinstance(choice, str) and choice.strip() for choice in choices):
+            raise ValueError("Every choice must be non-empty text.")
+        # bool is a subclass of int in Python, so True would otherwise count as 1.
+        if isinstance(answer, bool) or not isinstance(answer, int):
+            raise ValueError("Answer must be a whole number.")
         if not 1 <= answer <= Quiz.NUM_CHOICES:
             raise ValueError(f"Answer must be a number from 1 to {Quiz.NUM_CHOICES}.")
 

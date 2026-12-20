@@ -1,6 +1,7 @@
 """QuizGame class: manages the quizzes, the best score and the menu."""
 
 import json
+import os
 from pathlib import Path
 
 from input_utils import ask_number, ask_text
@@ -18,6 +19,7 @@ class QuizGame:
         self.state_file = state_file
         self.quizzes = []
         self.best_score = None  # percentage (0-100), None until first play
+        self.is_loaded = False  # True once load_state() has finished
         self.menu = [
             ("Play Quiz", self.play_quiz),
             ("Add Quiz", self.add_quiz),
@@ -34,7 +36,7 @@ class QuizGame:
         while True:
             self.show_menu()
             choice = ask_number(" Choose: ", 1, len(self.menu))
-            label, action = self.menu[choice - 1]
+            _, action = self.menu[choice - 1]
             if action is None:
                 print(" Goodbye! 안녕히 가세요!")
                 break
@@ -103,8 +105,9 @@ class QuizGame:
         )
 
         self.quizzes.append(Quiz(question, choices, answer))
-        self.save_state()
         print(f" Quiz added. There are now {len(self.quizzes)} quizzes.")
+        if not self.save_state():
+            print(" (The quiz is kept for this session only.)")
 
     def show_quiz_list(self):
         """Print every saved quiz with its correct answer marked."""
@@ -130,22 +133,95 @@ class QuizGame:
     def load_state(self):
         """Load the quizzes and best score from the state file.
 
-        If the file is missing, use the default quizzes and no best score.
+        Missing file: start with the default quizzes.
+        Broken file (invalid JSON, wrong structure, bad values, read error):
+        show a message, back it up, and restore the default quizzes.
         """
         if not self.state_file.exists():
-            self.quizzes = get_default_quizzes()
-            self.best_score = None
+            print(" No save file found. Starting with the default quizzes.")
+            self.reset_to_defaults()
+            self.save_state()
             return
-        with open(self.state_file, "r", encoding="utf-8") as file:
-            data = json.load(file)
-        self.quizzes = [Quiz.from_dict(item) for item in data["quizzes"]]
-        self.best_score = data.get("best_score")
+
+        try:
+            with open(self.state_file, "r", encoding="utf-8") as file:
+                data = json.load(file)
+            quizzes, best_score = self.parse_state(data)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            # json.JSONDecodeError and UnicodeDecodeError are subclasses of ValueError.
+            reason = f"missing key {error}" if isinstance(error, KeyError) else error
+            print(f" Could not read {self.state_file.name}: {reason}")
+            print(" Restoring the default quizzes.")
+            self.backup_broken_file()
+            self.reset_to_defaults()
+            self.save_state()
+            return
+
+        self.quizzes = quizzes
+        self.best_score = best_score
+        self.is_loaded = True
+
+    @staticmethod
+    def parse_state(data):
+        """Check the loaded JSON data and return (quizzes, best_score).
+
+        Raises ValueError, KeyError or TypeError if the data is not valid.
+        """
+        if not isinstance(data, dict):
+            raise ValueError("the top level must be a JSON object")
+        if not isinstance(data["quizzes"], list):
+            raise ValueError('"quizzes" must be a list')
+        quizzes = [Quiz.from_dict(item) for item in data["quizzes"]]
+
+        best_score = data.get("best_score")
+        if best_score is not None:
+            if isinstance(best_score, bool) or not isinstance(best_score, int):
+                raise ValueError('"best_score" must be a whole number or null')
+            if not 0 <= best_score <= 100:
+                raise ValueError('"best_score" must be from 0 to 100')
+        return quizzes, best_score
+
+    def reset_to_defaults(self):
+        """Replace the current state with the default quizzes and no best score."""
+        self.quizzes = get_default_quizzes()
+        self.best_score = None
+        self.is_loaded = True
+
+    def backup_broken_file(self):
+        """Rename a broken state file to *.bak so its contents are not lost."""
+        backup = self.state_file.with_name(self.state_file.name + ".bak")
+        try:
+            os.replace(self.state_file, backup)
+            print(f" The broken file was saved as {backup.name}.")
+        except OSError:
+            pass  # Not critical: the file is overwritten by the next save.
 
     def save_state(self):
-        """Save the quizzes and the best score to the state file (UTF-8)."""
+        """Save the quizzes and the best score to the state file (UTF-8).
+
+        Writes to a temporary file first, then replaces the real file in one
+        step, so a crash during writing never leaves a half-written file.
+        Returns True on success, False if the file could not be written.
+        """
         data = {
             "quizzes": [quiz.to_dict() for quiz in self.quizzes],
             "best_score": self.best_score,
         }
-        with open(self.state_file, "w", encoding="utf-8") as file:
-            json.dump(data, file, ensure_ascii=False, indent=2)
+        temp_file = self.state_file.with_name(self.state_file.name + ".tmp")
+        try:
+            with open(temp_file, "w", encoding="utf-8") as file:
+                json.dump(data, file, ensure_ascii=False, indent=2)
+            os.replace(temp_file, self.state_file)
+        except OSError as error:
+            print(f" Could not save {self.state_file.name}: {error}")
+            return False
+        return True
+
+    def save_on_exit(self):
+        """Save before an unexpected exit (Ctrl+C or end of input).
+
+        Skipped if loading never finished, so an empty game never
+        overwrites the saved file.
+        """
+        if self.is_loaded and self.save_state():
+            print(" Your data has been saved.")
