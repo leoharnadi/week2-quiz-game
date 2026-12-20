@@ -83,6 +83,18 @@ def add_quiz(quizzes):
     print(f" Quiz added. There are now {len(quizzes)} quizzes.")
 
 
+def show_quiz_list(quizzes):
+    """Print every saved quiz with its correct answer marked."""
+    print("\n [Quiz List]")
+    if not quizzes:
+        print(" There are no quizzes yet. Add one from the menu first.")
+        return
+
+    print(f" Total: {len(quizzes)} quizzes")
+    for number, quiz in enumerate(quizzes, start=1):
+        quiz.display(number, show_answer=True)
+
+
 def save_state(quizzes):
     """Save the quizzes to state.json (UTF-8)."""
     data = {"quizzes": [quiz.to_dict() for quiz in quizzes]}
@@ -110,7 +122,7 @@ def run_menu(quizzes):
         elif choice == 2:
             add_quiz(quizzes)
         elif choice == 3:
-            print(" [Quiz List] Coming soon.")
+            show_quiz_list(quizzes)
         elif choice == 4:
             print(" [Check Score] Coming soon.")
         elif choice == EXIT_CHOICE:

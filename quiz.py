@@ -19,15 +19,17 @@ class Quiz:
         self.choices = list(choices)
         self.answer = answer
 
-    def display(self, number=None):
+    def display(self, number=None, show_answer=False):
         """Print the question and its numbered choices.
 
         number is the quiz's position (for example "Q3."), shown if given.
+        If show_answer is True, the correct choice is marked.
         """
         prefix = f"Q{number}. " if number is not None else ""
         print(f"\n {prefix}{self.question}")
         for index, choice in enumerate(self.choices, start=1):
-            print(f"   {index}) {choice}")
+            marker = "  <- answer" if show_answer and index == self.answer else ""
+            print(f"   {index}) {choice}{marker}")
 
     def is_correct(self, choice):
         """Return True if choice (1 to NUM_CHOICES) is the right answer."""
