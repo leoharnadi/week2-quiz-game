@@ -5,7 +5,7 @@ import os
 import random
 from pathlib import Path
 
-from input_utils import ask_number, ask_text
+from input_utils import ask_number, ask_optional_text, ask_text
 from quiz import Quiz
 from quiz_data import get_default_quizzes
 
@@ -121,8 +121,9 @@ class QuizGame:
         answer = ask_number(
             f" Answer number (1-{Quiz.NUM_CHOICES}): ", 1, Quiz.NUM_CHOICES
         )
+        hint = ask_optional_text(" Hint (press Enter to skip): ")
 
-        self.quizzes.append(Quiz(question, choices, answer))
+        self.quizzes.append(Quiz(question, choices, answer, hint))
         print(f" Quiz added. There are now {len(self.quizzes)} quizzes.")
         if not self.save_state():
             print(" (The quiz is kept for this session only.)")
