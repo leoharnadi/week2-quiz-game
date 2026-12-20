@@ -185,3 +185,7 @@ because each player has their own data.
 its own branch and merged into `main`.
 
 ![Git log](docs/screenshots/gitlog.png)
+
+The screenshot is one commit behind, because it was added in a commit.
+For the live, up-to-date graph, see the
+[GitHub network graph](https://github.com/leoharnadi/week2-quiz-game/network).
