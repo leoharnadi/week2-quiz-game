@@ -2,7 +2,10 @@
 
 
 class Quiz:
-    """A single quiz with a question, 4 choices and the answer number (1-4)."""
+    """A single quiz: a question, NUM_CHOICES choices and the answer number.
+
+    The answer is 1-based: a number from 1 to NUM_CHOICES.
+    """
 
     NUM_CHOICES = 4
 
@@ -27,7 +30,7 @@ class Quiz:
             print(f"   {index}) {choice}")
 
     def is_correct(self, choice):
-        """Return True if choice (1-4) is the right answer."""
+        """Return True if choice (1 to NUM_CHOICES) is the right answer."""
         return choice == self.answer
 
     def correct_choice(self):
