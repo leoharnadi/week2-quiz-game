@@ -6,7 +6,7 @@ import os
 import random
 from pathlib import Path
 
-from input_utils import ask_number, ask_optional_text, ask_text
+from input_utils import ask_number, ask_optional_text, ask_text, ask_yes_no
 from quiz import Quiz
 from quiz_data import get_default_quizzes
 
@@ -28,6 +28,7 @@ class QuizGame:
             ("Add Quiz", self.add_quiz),
             ("Quiz List", self.show_quiz_list),
             ("Check Score", self.show_score),
+            ("Delete Quiz", self.delete_quiz),
             ("Exit", None),
         ]
 
@@ -172,6 +173,32 @@ class QuizGame:
         print(f" Total: {len(self.quizzes)} quizzes")
         for number, quiz in enumerate(self.quizzes, start=1):
             quiz.display(number, show_answer=True)
+
+    def delete_quiz(self):
+        """Ask which quiz to delete, confirm, then remove it and save the file."""
+        print("\n [Delete Quiz]")
+        if not self.quizzes:
+            print(" There are no quizzes to delete.")
+            return
+
+        for number, quiz in enumerate(self.quizzes, start=1):
+            print(f" {number}. {quiz.question}")
+        total = len(self.quizzes)
+        number = ask_number(f" Number to delete (1-{total}, 0 = cancel): ", 0, total)
+        if number == 0:
+            print(" Cancelled.")
+            return
+
+        quiz = self.quizzes[number - 1]
+        quiz.display(number, show_answer=True)
+        if not ask_yes_no(" Delete this quiz? (y/n): "):
+            print(" Cancelled.")
+            return
+
+        self.quizzes.pop(number - 1)
+        print(f" Quiz deleted. There are now {len(self.quizzes)} quizzes.")
+        if not self.save_state():
+            print(" (The change is kept for this session only.)")
 
     def show_score(self):
         """Print the best score, or a message if no quiz has been played yet."""

@@ -30,6 +30,17 @@ def ask_number(prompt, minimum, maximum):
         return number
 
 
+def ask_yes_no(prompt):
+    """Ask until the user enters y or n (any case). Return True for yes."""
+    while True:
+        answer = input(prompt).strip().lower()
+        if answer in ("y", "yes"):
+            return True
+        if answer in ("n", "no"):
+            return False
+        print(" Please enter y or n.")
+
+
 def ask_optional_text(prompt):
     """Ask for text that may be skipped. Return the stripped text, or None if empty."""
     text = input(prompt).strip()
