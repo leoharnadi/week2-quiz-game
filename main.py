@@ -27,9 +27,25 @@ def print_menu():
     print(LINE)
 
 
+def print_result(correct, total):
+    """Print the number of correct answers and the score as a percentage."""
+    percent = round(correct / total * 100)
+    print()
+    print(LINE)
+    print(f" Result: {correct} / {total} correct ({percent}%)")
+    print(LINE)
+
+
 def play_quiz(quizzes):
-    """Ask every quiz in order and return the number of correct answers."""
+    """Ask every quiz in order and return the number of correct answers.
+
+    Returns None if there are no quizzes to play.
+    """
     print("\n [Play Quiz]")
+    if not quizzes:
+        print(" There are no quizzes yet. Add one from the menu first.")
+        return None
+
     correct = 0
     for number, quiz in enumerate(quizzes, start=1):
         quiz.display(number)
@@ -41,6 +57,8 @@ def play_quiz(quizzes):
             correct += 1
         else:
             print(f" Wrong. The answer was {quiz.answer}) {quiz.correct_choice()}")
+
+    print_result(correct, len(quizzes))
     return correct
 
 
