@@ -4,6 +4,7 @@ import json
 import math
 import os
 import random
+from datetime import datetime
 from pathlib import Path
 
 from input_utils import ask_number, ask_optional_text, ask_text, ask_yes_no
@@ -12,6 +13,7 @@ from quiz_data import get_default_quizzes
 
 LINE = "=" * 40
 HINT_POINTS = 0.5  # points for a correct answer after using a hint (normal: 1)
+HISTORY_SHOWN = 10  # number of recent games shown in Check Score
 STATE_FILE = Path(__file__).parent / "state.json"
 
 
@@ -22,6 +24,7 @@ class QuizGame:
         self.state_file = state_file
         self.quizzes = []
         self.best_score = None  # most points in one game, None until first play
+        self.score_history = []  # one dict per finished game, oldest first
         self.is_loaded = False  # True once load_state() has finished
         self.menu = [
             ("Play Quiz", self.play_quiz),
@@ -95,7 +98,9 @@ class QuizGame:
         if points.is_integer():
             points = int(points)  # save 8, not 8.0
         self.print_result(correct, len(questions), hinted, points)
+        self.record_game(len(questions), correct, hinted, points)
         self.update_best_score(points)
+        self.save_state()
 
     def ask_answer(self, quiz):
         """Ask for an answer. If the quiz has a hint, 0 shows it first.
@@ -138,11 +143,20 @@ class QuizGame:
         print(f" Points: {format_points(points)}")
         print(LINE)
 
+    def record_game(self, questions, correct, hints, points):
+        """Add one finished game to the score history."""
+        self.score_history.append({
+            "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "questions": questions,
+            "correct": correct,
+            "hints": hints,
+            "points": points,
+        })
+
     def update_best_score(self, score):
-        """Save score (points in one game) as the best score if it is higher."""
+        """Set score (points in one game) as the best score if it is higher."""
         if self.best_score is None or score > self.best_score:
             self.best_score = score
-            self.save_state()
             print(f" New best score: {format_points(score)} points!")
 
     def add_quiz(self):
@@ -201,12 +215,24 @@ class QuizGame:
             print(" (The change is kept for this session only.)")
 
     def show_score(self):
-        """Print the best score, or a message if no quiz has been played yet."""
+        """Print the best score and the most recent games, newest first."""
         print("\n [Check Score]")
         if self.best_score is None:
             print(" No quiz has been played yet. Play one from the menu first.")
-        else:
-            print(f" Best score: {format_points(self.best_score)} points in one game")
+            return
+
+        print(f" Best score: {format_points(self.best_score)} points in one game")
+        if not self.score_history:
+            return
+
+        recent = self.score_history[-HISTORY_SHOWN:][::-1]  # last N, newest first
+        print(f"\n Recent games ({len(recent)} of {len(self.score_history)}):")
+        print(f" {'Date':<16}  {'Questions':>9}  {'Correct':>7}  {'Hints':>5}  {'Points':>6}")
+        for game in recent:
+            print(
+                f" {game['date']:<16}  {game['questions']:>9}  {game['correct']:>7}"
+                f"  {game['hints']:>5}  {format_points(game['points']):>6}"
+            )
 
     # ---------- File storage ----------
 
@@ -226,7 +252,7 @@ class QuizGame:
         try:
             with open(self.state_file, "r", encoding="utf-8") as file:
                 data = json.load(file)
-            quizzes, best_score = self.parse_state(data)
+            quizzes, best_score, score_history = self.parse_state(data)
         except (OSError, ValueError, KeyError, TypeError) as error:
             # json.JSONDecodeError and UnicodeDecodeError are subclasses of ValueError.
             reason = f"missing key {error}" if isinstance(error, KeyError) else error
@@ -239,11 +265,14 @@ class QuizGame:
 
         self.quizzes = quizzes
         self.best_score = best_score
+        self.score_history = score_history
         self.is_loaded = True
 
     @staticmethod
     def parse_state(data):
-        """Check the loaded JSON data and return (quizzes, best_score).
+        """Check the loaded JSON data and return (quizzes, best_score, score_history).
+
+        "best_score" and "score_history" may be missing (older save files).
 
         Raises ValueError, KeyError or TypeError if the data is not valid.
         """
@@ -255,17 +284,26 @@ class QuizGame:
 
         best_score = data.get("best_score")
         if best_score is not None:
-            if isinstance(best_score, bool) or not isinstance(best_score, (int, float)):
-                raise ValueError('"best_score" must be a number or null')
-            # Python's json accepts NaN and Infinity, which are not valid scores.
-            if not math.isfinite(best_score) or best_score < 0:
-                raise ValueError('"best_score" must be a number from 0 up')
-        return quizzes, best_score
+            check_number(best_score, "best_score")
+
+        score_history = data.get("score_history", [])
+        if not isinstance(score_history, list):
+            raise ValueError('"score_history" must be a list')
+        for game in score_history:
+            if not isinstance(game, dict):
+                raise ValueError('every "score_history" entry must be an object')
+            if not isinstance(game["date"], str):
+                raise ValueError('"date" in "score_history" must be text')
+            for key in ("questions", "correct", "hints"):
+                check_number(game[key], key, whole=True)
+            check_number(game["points"], "points")
+        return quizzes, best_score, score_history
 
     def reset_to_defaults(self):
-        """Replace the current state with the default quizzes and no best score."""
+        """Replace the current state with the default quizzes and no scores."""
         self.quizzes = get_default_quizzes()
         self.best_score = None
+        self.score_history = []
         self.is_loaded = True
 
     def backup_broken_file(self):
@@ -287,6 +325,7 @@ class QuizGame:
         data = {
             "quizzes": [quiz.to_dict() for quiz in self.quizzes],
             "best_score": self.best_score,
+            "score_history": self.score_history,
         }
         temp_file = self.state_file.with_name(self.state_file.name + ".tmp")
         try:
@@ -311,3 +350,17 @@ class QuizGame:
 def format_points(points):
     """Format points without a trailing .0 (8 -> "8", 7.5 -> "7.5")."""
     return f"{points:g}"
+
+
+def check_number(value, name, whole=False):
+    """Raise ValueError unless value is a number from 0 up (a whole number if whole).
+
+    bool is rejected because it is a subclass of int (True would count as 1).
+    NaN and Infinity are rejected because Python's json accepts them.
+    """
+    allowed = int if whole else (int, float)
+    kind = "a whole number" if whole else "a number"
+    if isinstance(value, bool) or not isinstance(value, allowed):
+        raise ValueError(f'"{name}" must be {kind}')
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f'"{name}" must be {kind} from 0 up')
