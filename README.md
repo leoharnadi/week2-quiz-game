@@ -90,7 +90,7 @@ week2-quiz-game/
       "answer": 3
     }
   ],
-  "best_score": 80
+  "best_score": 8
 }
 ```
 
@@ -100,7 +100,7 @@ week2-quiz-game/
 | `question` | text | The question |
 | `choices` | list of 4 texts | The answer options |
 | `answer` | number 1–4 | Which choice is correct |
-| `best_score` | number 0–100, or `null` | Best score in percent. `null` means not played yet |
+| `best_score` | number, or `null` | Most correct answers in one game. `null` means not played yet |
 
 `state.json` is not uploaded to GitHub (it is in `.gitignore`),
 because each player has their own data.
